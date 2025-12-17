@@ -1,0 +1,127 @@
+#version 460
+
+// ==========================
+// Descriptor set 0: inputs
+// ==========================
+layout(set = 0, binding = 0, std430) readonly buffer Input0 { float in0[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Input1 { float in1[]; };
+layout(set = 0, binding = 2, std430) readonly buffer Input2 { float in2[]; };
+layout(set = 0, binding = 3, std430) readonly buffer Input3 { float in3[]; };
+layout(set = 0, binding = 4, std430) readonly buffer Input4 { float in4[]; };
+layout(set = 0, binding = 5, std430) readonly buffer Input5 { float in5[]; };
+layout(set = 0, binding = 6, std430) readonly buffer Input6 { float in6[]; };
+layout(set = 0, binding = 7, std430) readonly buffer Input7 { float in7[]; };
+
+// ==========================
+// Descriptor set 1: outputs
+// ==========================
+layout(set = 1, binding = 0, std430) writeonly buffer Output0 { float out0[]; };
+layout(set = 1, binding = 1, std430) writeonly buffer Output1 { float out1[]; };
+layout(set = 1, binding = 2, std430) writeonly buffer Output2 { float out2[]; };
+layout(set = 1, binding = 3, std430) writeonly buffer Output3 { float out3[]; };
+
+// ==========================
+// Descriptor set 2: parameters
+// ==========================
+layout(set = 2, binding = 0, std140) uniform Params0 {
+    mat4 M0;
+    mat4 M1;
+    vec4 V0;
+    vec4 V1;
+} params0;
+
+layout(set = 2, binding = 1, std140) uniform Params1 {
+    float alpha;
+    float beta;
+    float gamma;
+    float delta;
+} params1;
+
+// ==========================
+// Descriptor set 3: lookup tables
+// ==========================
+layout(set = 3, binding = 0, std430) readonly buffer LUT0 { vec4 lut0[]; };
+layout(set = 3, binding = 1, std430) readonly buffer LUT1 { vec4 lut1[]; };
+layout(set = 3, binding = 2, std430) readonly buffer LUT2 { vec4 lut2[]; };
+
+// ==========================
+// Push constants
+// ==========================
+layout(push_constant) uniform PushConstants {
+    uint N;
+    uint stride;
+} pc;
+
+// ==========================
+// Workgroup layout
+// ==========================
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+// ==========================
+// Helper functions (inflate SPIR-V)
+// ==========================
+float fma_chain(float x, float y)
+{
+    float r = x;
+    r = fma(r, y, 0.1);
+    r = fma(r, y, 0.2);
+    r = fma(r, y, 0.3);
+    r = fma(r, y, 0.4);
+    r = fma(r, y, 0.5);
+    r = fma(r, y, 0.6);
+    r = fma(r, y, 0.7);
+    r = fma(r, y, 0.8);
+    r = fma(r, y, 0.9);
+    return r;
+}
+
+vec4 transform(vec4 v)
+{
+    v = params0.M0 * v;
+    v = params0.M1 * v;
+    v += params0.V0;
+    v += params0.V1;
+    return v;
+}
+
+// ==========================
+// Main
+// ==========================
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= pc.N)
+        return;
+
+    uint i = idx * pc.stride;
+
+    float a = in0[i];
+    float b = in1[i];
+    float c = in2[i];
+    float d = in3[i];
+    float e = in4[i];
+    float f = in5[i];
+    float g = in6[i];
+    float h = in7[i];
+
+    float r0 = fma_chain(a, params1.alpha);
+    float r1 = fma_chain(b, params1.beta);
+    float r2 = fma_chain(c, params1.gamma);
+    float r3 = fma_chain(d, params1.delta);
+
+    vec4 v0 = lut0[i % lut0.length()];
+    vec4 v1 = lut1[i % lut1.length()];
+    vec4 v2 = lut2[i % lut2.length()];
+
+    vec4 acc = vec4(r0, r1, r2, r3);
+    acc += v0;
+    acc += v1;
+    acc += v2;
+
+    acc = transform(acc);
+
+    out0[i] = acc.x + e;
+    out1[i] = acc.y + f;
+    out2[i] = acc.z + g;
+    out3[i] = acc.w + h;
+}
